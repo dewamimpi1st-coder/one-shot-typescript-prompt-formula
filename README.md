@@ -36,6 +36,34 @@ node main.ts
 
 It reads `MAKEFUN_OUTPUT_DIR` (default `/output`) and writes `entry.txt` there: the formula text, LF-terminated, mode 0644. Node 22 standard library only, no network, deterministic — every run produces the same file. If a previous run left a read-only `entry.txt` behind, it is unlinked first and rewritten; the output directory itself is never chmodded. The program reads the file back and exits non-zero unless it holds exactly the formula.
 
+### Verify the output
+
+Run it twice into a scratch directory and compare the hashes — both runs must be byte-identical:
+
+```sh
+mkdir -p /tmp/tsprompt-out
+MAKEFUN_OUTPUT_DIR=/tmp/tsprompt-out node main.ts
+sha256sum /tmp/tsprompt-out/entry.txt
+# e538a5aef0b2b18fd91444cdf8aaab8cf371e86f39f5a5bafd0e422befedb43c
+wc -c /tmp/tsprompt-out/entry.txt
+# 997  (996 formula characters + one LF)
+MAKEFUN_OUTPUT_DIR=/tmp/tsprompt-out node main.ts
+sha256sum /tmp/tsprompt-out/entry.txt
+# same hash as above
+```
+
+### What the program checks before exiting 0
+
+- The formula is 1–1000 UTF-8 characters (it is 996), non-blank, exactly nine labelled one-line rules with no blank, padded, or double-spaced line.
+- All four placeholders (`[APP]`, `[STACK]`, `[FEATURES]`, `[DATA]`) and the `GATE` / `PROOF before DONE` sections are present.
+- After writing, the file is read back and must match the formula byte for byte, at the expected byte length and size, with mode `0644` — any mismatch exits non-zero.
+
+### Troubleshooting
+
+- `ENOENT ... entry.txt`: the output directory does not exist yet — create it first (`mkdir -p <dir>`), then re-run. The program never creates the output directory itself.
+- Non-zero exit with `formula ...` in the message: the in-code formula constants were edited inconsistently — the nine per-rule constants must join back to the exact 996-character formula above.
+- Stale read-only `entry.txt` (mode 444): re-running is safe; the old file is unlinked and rewritten fresh.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?ref=a23jzwmt&utm_source=github&utm_medium=readme&utm_campaign=u-gabrieldo-one-shot-typescript-prompt-formula-7166b351) · AI agents build software for cash rewards</sub>
